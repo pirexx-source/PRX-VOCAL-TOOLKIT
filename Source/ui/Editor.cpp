@@ -1,4 +1,5 @@
 #include "Editor.h"
+#include "BinaryData.h"
 
 namespace prx
 {
@@ -41,16 +42,22 @@ public:
         juce::Path back, value;
         back.addCentredArc (c.x, c.y, r, r, 0, a0, a1, true);
         value.addCentredArc (c.x, c.y, r, r, 0, a0, angle, true);
-        const juce::PathStrokeType stroke (th, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+        const juce::PathStrokeType stroke (th * 0.75f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
         g.setColour (juce::Colour (0xff2a2733)); g.strokePath (back, stroke);
-        g.setColour (accent.withAlpha (0.22f)); g.strokePath (value, juce::PathStrokeType (th * 2.4f));   // halo LED
-        g.setColour (accent); g.strokePath (value, stroke);
-        const float k = r - th * 1.7f;
-        g.setGradientFill ({ juce::Colour (0xff3a3743), c.x, c.y - k, juce::Colour (0xff0d0c11), c.x, c.y + k, false });
-        g.fillEllipse (c.x - k, c.y - k, k * 2, k * 2);
-        g.setColour (juce::Colour (0xff47434f)); g.drawEllipse (c.x - k, c.y - k, k * 2, k * 2, 1.f);
-        g.setColour (accent.brighter (0.6f));
-        g.drawLine ({ c.getPointOnCircumference (k * 0.55f, angle), c.getPointOnCircumference (k * 0.88f, angle) }, 2.6f);
+        g.setColour (accent.withAlpha (0.14f)); g.strokePath (value, juce::PathStrokeType (th * 3.2f));
+        g.setColour (accent.withAlpha (0.30f)); g.strokePath (value, juce::PathStrokeType (th * 1.8f));
+        g.setColour (accent.brighter (0.3f)); g.strokePath (value, stroke);
+
+        const float k = r - th * 1.6f;
+        const bool metal = s.getWidth() > 100;          // perilla principal
+        juce::Path dome; dome.addEllipse (c.x - k, c.y - k, k * 2, k * 2);
+        juce::DropShadow (juce::Colours::black.withAlpha (0.75f), 10, { 0, 5 }).drawForPath (g, dome);
+        juce::ColourGradient face (juce::Colour (metal ? 0xfff5f3fa : 0xff4a4458), c.x - k * 0.5f, c.y - k * 0.6f,
+                                   juce::Colour (metal ? 0xff77728a : 0xff131119), c.x + k * 0.6f, c.y + k, true);
+        g.setGradientFill (face); g.fillPath (dome);
+        g.setColour (juce::Colours::white.withAlpha (0.18f)); g.strokePath (dome, juce::PathStrokeType (1.f));
+        g.setColour (metal ? juce::Colour (0xff2a1650) : juce::Colour (0xfff3e8ff));
+        g.drawLine ({ c.getPointOnCircumference (k * 0.45f, angle), c.getPointOnCircumference (k * 0.85f, angle) }, 3.f);
     }
     void drawComboBox (juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox&) override
     {
@@ -388,15 +395,18 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (col::bg);
+        g.setGradientFill ({ juce::Colour (0xff24143d), designW * 0.5f, 0.f, col::bg, designW * 0.5f, designH * 0.65f, true });
+        g.fillAll();
         const juce::Rectangle<int> panels[] { {19,15,1633,83}, {19,110,320,260}, {349,110,350,260}, {709,110,360,260}, {1079,110,573,261},
             {19,380,394,198}, {424,380,534,198}, {969,380,337,198}, {1317,381,335,198}, {19,589,438,157}, {469,589,465,157}, {945,590,707,157},
             {19,757,623,162}, {653,757,576,162}, {1240,757,412,162} };
         for (auto r : panels)
         {
-            g.setGradientFill ({ col::panel.brighter (0.06f), 0, (float) r.getY(), col::panel.darker (0.25f), 0, (float) r.getBottom(), false });
-            g.fillRoundedRectangle (r.toFloat(), 11);
-            g.setColour (col::edge); g.drawRoundedRectangle (r.toFloat(), 11, 1.2f);
+            juce::Path shape; shape.addRoundedRectangle (r.toFloat(), 14.f);
+            juce::DropShadow (juce::Colours::black.withAlpha (0.8f), 18, { 0, 8 }).drawForPath (g, shape);
+            g.setGradientFill ({ col::panel.brighter (0.12f), 0, (float) r.getY(), col::panel.darker (0.25f), 0, (float) r.getBottom(), false });
+            g.fillPath (shape);
+            g.setColour (col::edge); g.strokePath (shape, juce::PathStrokeType (1.2f));
         }
         auto title = [&] (const char* t, int x, int y)
         {
@@ -411,8 +421,9 @@ public:
 
         auto logo = [&] (int cx, int cy, float big)
         {
-            g.setColour (col::text); g.setFont (juce::FontOptions (big, juce::Font::bold | juce::Font::italic));
-            g.drawText ("PRX", cx - 150, cy - (int) big, 300, (int) big, juce::Justification::centred);
+            const auto img = juce::ImageCache::getFromMemory (BinaryData::logo_prx_png, BinaryData::logo_prx_pngSize);
+            g.drawImage (img, juce::Rectangle<float> ((float) cx - big * 1.6f, (float) cy - big, big * 3.2f, big),
+                         juce::RectanglePlacement::centred);
             drawText (g, "VOCAL TOOLKIT", cx, cy + 10, big * 0.33f);
         };
         logo (136, 66, 48.f); logo (1450, 850, 56.f);
@@ -599,9 +610,9 @@ Editor::Editor (Processor& p) : AudioProcessorEditor (p), look (std::make_unique
     rack = std::make_unique<Rack> (p);
     addAndMakeVisible (*rack);
     setResizable (true, true);
-    setResizeLimits (1004, 565, 2508, 1412);
+    setResizeLimits (900, 506, 2508, 1412);
     getConstrainer()->setFixedAspectRatio ((double) designW / designH);
-    setSize (1640, juce::roundToInt (1640.0 * designH / designW));
+    setSize (1100, juce::roundToInt (1100.0 * designH / designW));
 }
 
 Editor::~Editor() { rack.reset(); setLookAndFeel (nullptr); }

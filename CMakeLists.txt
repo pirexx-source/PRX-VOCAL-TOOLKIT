@@ -30,7 +30,10 @@ juce_add_plugin(PRX
   VST3_CATEGORIES Fx Vocals
   MICROPHONE_PERMISSION_ENABLED TRUE)
 
+juce_add_binary_data(PRXAssets SOURCES Assets/logo_prx.png)
+set_target_properties(PRXAssets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 target_sources(PRX PRIVATE Source/PluginProcessor.cpp Source/ui/Editor.cpp)
+target_link_libraries(PRX PRIVATE PRXAssets)
 target_compile_definitions(PRX PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(PRX PRIVATE juce::juce_audio_utils juce::juce_dsp
   PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
